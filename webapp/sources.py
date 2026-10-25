@@ -23,7 +23,7 @@ SOURCES = {
         "tags_config": "catgirl_tags",
     },
     "waifu": {
-        "name": "Waifu (waifu.im)",
+        "name": "Waifu (nekos.best)",
         "has_tags": False,
         "tag_picker": True,
         "tags_config": "waifu_tags",
@@ -123,13 +123,10 @@ def _fetch_tags(source: str, q: str = ""):
                 return None
             return [{"name": t, "slug": t} for t in r.json().get("tags", [])]
         elif source == "waifu":
-            r = requests.get("https://api.waifu.im/tags?limit=50", timeout=10)
-            if r.status_code != 200:
-                return None
+            # nekos.best: static list of categories (no remote tag endpoint).
             return [
-                {"name": t.get("name", ""), "slug": t.get("slug", "")}
-                for t in r.json().get("items", [])
-                if t.get("slug")
+                {"name": c, "slug": c}
+                for c in WaifuDownloaderAPI.CATEGORIES
             ]
         elif source == "purrbot":
             return [

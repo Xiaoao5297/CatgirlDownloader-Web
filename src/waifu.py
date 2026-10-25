@@ -1,37 +1,46 @@
 import requests
-import json
+import time
 from typing import Optional
 
 from .api_base import BaseDownloaderAPI
 
 
 class WaifuDownloaderAPI(BaseDownloaderAPI):
+    """Waifu images via the nekos.best API.
+
+    The old waifu.im / waifu.pics services are dead (their domains now serve
+    unrelated content), so the "Waifu" source is backed by nekos.best instead.
+    """
+
+    BASE = "https://nekos.best/api/v2"
+
+    # Categories usable by this source. "waifu" keeps the original meaning of
+    # the source, the others are animated actions kept from the old picker.
+    CATEGORIES = ["waifu", "neko", "kitsune", "husbando"]
+
     def __init__(self, tags: str = "", settings=None) -> None:
         super().__init__()
-        self.endpoint = "https://api.waifu.im/images"
+        self.category = "waifu"
         self.set_tags(tags or "")
 
     def set_tags(self, tags: str) -> None:
-        # Tag slugs are single words; accept "|" or comma as delimiters.
-        parts = (tags or "").replace(",", "|").split("|")
-        self.tags = [p.strip() for p in parts if p.strip()]
+        # Accept "|" or comma as delimiters; use the first valid category.
+        for p in (tags or "").replace(",", "|").split("|"):
+            p = p.strip().lower()
+            if p in self.CATEGORIES:
+                self.category = p
+                break
 
     def get_page(self, nsfw: Optional[bool] = None, tags: Optional[list] = None) -> Optional[str]:
         try:
             params = {}
-            if nsfw is None:
-                params["IsNsfw"] = "All"
-            elif nsfw:
-                params["IsNsfw"] = "True"
-            else:
-                params["IsNsfw"] = "False"
             if tags:
-                params["IncludedTags"] = ",".join(tags)
-            r = requests.get(self.endpoint, params=params, timeout=10)
+                params["amount"] = 1
+            r = requests.get(f"{self.BASE}/{self.category}", params=params, timeout=10)
             if r.status_code == 200:
                 return r.text
-            else:
-                return None
+            print(f"nekos.best API returned status {r.status_code}")
+            return None
         except Exception as e:
             print(e)
             return None
@@ -40,81 +49,65 @@ class WaifuDownloaderAPI(BaseDownloaderAPI):
         if not response:
             return None
         try:
+            import json
             data = json.loads(response)
             self.info = data
-            return data["items"][0]['url']
+            return data["results"][0]["url"]
         except Exception as e:
             print(e)
             return None
 
     def get_image_url(self, nsfw_mode: str = "BLOCK_NSFW") -> Optional[str]:
-        nsfw = False
-        if nsfw_mode == "ONLY_NSFW":
-            nsfw = True
-        elif nsfw_mode == "SHOW_EVERYTHING":
-            nsfw = None
-        return self.get_page_url(self.get_page(nsfw, self.tags))
+        # nekos.best has no NSFW content; every mode behaves the same.
+        return self.get_page_url(self.get_page(None, [self.category]))
+
+    def _item(self) -> Optional[dict]:
+        try:
+            return self.info["results"][0]
+        except Exception:
+            return None
 
     def get_artist(self, info: Optional[dict] = None) -> Optional[str]:
-        data = info if info else self.info
-        if not data:
-            return None
-        try:
-            artists = data['items'][0].get('artists')
-            if isinstance(artists, list) and artists:
-                return artists[0].get('name')
-            return None
-        except Exception:
-            return None
+        item = self._item()
+        if item and item.get("artist_name"):
+            return item["artist_name"]
+        return None
 
-    def get_link(self, info: Optional[dict] = None) -> Optional[str]:
-        data = info if info else self.info
-        if not data:
-            return None
-        try:
-            return data['items'][0].get('source')
-        except Exception:
-            return None
+    def get_link(self, info: Optional[dict] = None) -> None:
+        item = self._item()
+        if item and item.get("source_url"):
+            return item["source_url"]
+        return None
+
+    def get_image(self, url: str) -> Optional[bytes]:
+        # The CDN rejects browser-like UAs but accepts plain ones,
+        # so the base class UA ("CatgirlDownloaderWeb/1.0") works here.
+        return super().get_image(url)
 
     def get_filename_suggestion(self, extension: Optional[str], info: Optional[dict] = None) -> str:
-        data = info if info else self.info
-        try:
-            if data:
-                image_id = data['items'][0].get('id', 'unknown')
-            else:
-                raise Exception("No info")
-        except Exception:
-            import time
-            image_id = str(int(time.time()))
-
+        item = self._item()
+        image_id = "unknown"
+        if item and item.get("url"):
+            image_id = item["url"].rstrip("/").split("/")[-1]
+            if "." in image_id:
+                image_id = image_id.rsplit(".", 1)[0]
         if extension:
-            return f"waifu.im_{image_id}.{extension}"
-        return f"waifu.im_{image_id}"
+            return f"nekosbest_{image_id}.{extension}"
+        return f"nekosbest_{image_id}"
 
     def get_metadata(self) -> dict:
-        data = self.info
-        if not data:
+        item = self._item()
+        if not item:
             return {}
-        item = data["items"][0]
         meta = {}
-        artists = item.get("artists")
-        if isinstance(artists, list) and artists and artists[0].get("name"):
-            meta["artist"] = artists[0]["name"]
-        if item.get("source"):
-            meta["source"] = item["source"]
-        if item.get("uploadedAt"):
-            meta["created_at"] = item["uploadedAt"]
-        if "isNsfw" in item:
-            meta["nsfw"] = bool(item["isNsfw"])
-        if "isAnimated" in item:
-            meta["gif"] = bool(item["isAnimated"])
-        if item.get("width") and item.get("height"):
-            meta["width"] = item["width"]
-            meta["height"] = item["height"]
-        if item.get("byteSize") is not None:
-            meta["size"] = item["byteSize"]
-        if item.get("favorites") is not None:
-            meta["favorites"] = item["favorites"]
-        if item.get("tags"):
-            meta["tags"] = [t.get("name", "") for t in item["tags"] if t.get("name")]
+        if item.get("artist_name"):
+            meta["artist"] = item["artist_name"]
+        if item.get("artist_href"):
+            meta["artist_profile"] = item["artist_href"]
+        if item.get("source_url"):
+            meta["source"] = item["source_url"]
+        dims = item.get("dimensions") or {}
+        if dims.get("width") and dims.get("height"):
+            meta["width"] = dims["width"]
+            meta["height"] = dims["height"]
         return meta
