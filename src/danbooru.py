@@ -48,12 +48,14 @@ class DanbooruDownloaderAPI(BaseDownloaderAPI):
         for attempt in range(max_retries):
             try:
                 tags = self._build_tags_query(nsfw_mode)
+                # Note: "random=true" triggers a Cloudflare challenge (403);
+                # "tags=random:1" achieves a random post and passes.
                 params = {
                     "limit": 1,
-                    "random": "true"
+                    "tags": "random:1",
                 }
                 if tags:
-                    params["tags"] = tags
+                    params["tags"] += f" {tags}"
                 r = self._session.get(f"{self.endpoint}/posts.json", params=params, timeout=10)
                 if r.status_code != 200:
                     print(f"Danbooru API returned status {r.status_code}")
