@@ -6,7 +6,12 @@ import time
 import requests
 
 from src.catgirl import CatgirlDownloaderAPI
-from src.waifu import WaifuDownloaderAPI
+from src.waifu import (
+    WaifuDownloaderAPI,
+    WaifuKorryAPI,
+    WaifuMarekAPI,
+    WaifuMaxAPI,
+)
 from src.danbooru import DanbooruDownloaderAPI
 from src.anime import (
     NekosDownloaderAPI,
@@ -25,6 +30,27 @@ SOURCES = {
     "waifu": {
         "name": "Waifu (nekos.best)",
         "has_tags": False,
+        "tag_picker": True,
+        "tags_config": "waifu_tags",
+    },
+    "waifu_korry": {
+        "name": "Waifu (KorryKatti)",
+        "has_tags": True,
+        "tags_label": "Waifu Tags",
+        "tag_picker": True,
+        "tags_config": "waifu_tags",
+    },
+    "waifu_marek": {
+        "name": "Waifu (Marek-SWK)",
+        "has_tags": True,
+        "tags_label": "Waifu Tags",
+        "tag_picker": True,
+        "tags_config": "waifu_tags",
+    },
+    "waifu_max": {
+        "name": "Waifu (Max / waifu.best)",
+        "has_tags": True,
+        "tags_label": "Waifu Tags",
         "tag_picker": True,
         "tags_config": "waifu_tags",
     },
@@ -101,6 +127,12 @@ def get_api(source: str):
         return CatgirlDownloaderAPI(cfg.get("catgirl_tags", ""))
     elif source == "waifu":
         return WaifuDownloaderAPI(cfg.get("waifu_tags", ""))
+    elif source == "waifu_korry":
+        return WaifuKorryAPI(cfg.get("waifu_tags", ""))
+    elif source == "waifu_marek":
+        return WaifuMarekAPI(cfg.get("waifu_tags", ""))
+    elif source == "waifu_max":
+        return WaifuMaxAPI(cfg.get("waifu_tags", ""))
     elif source == "danbooru":
         api = DanbooruDownloaderAPI()
         api.set_tags(cfg.get("danbooru_tags", ""))
@@ -127,6 +159,20 @@ def _fetch_tags(source: str, q: str = ""):
             return [
                 {"name": c, "slug": c}
                 for c in WaifuDownloaderAPI.CATEGORIES
+            ]
+        elif source in ("waifu_korry", "waifu_marek", "waifu_max"):
+            base = {
+                "waifu_korry": WaifuKorryAPI.BASE,
+                "waifu_marek": WaifuMarekAPI.BASE,
+                "waifu_max": WaifuMaxAPI.BASE,
+            }[source]
+            r = requests.get(f"{base}/tags", timeout=30)
+            if r.status_code != 200:
+                return None
+            return [
+                {"name": t.get("name", ""), "slug": t.get("slug", "")}
+                for t in r.json().get("items", [])
+                if t.get("slug")
             ]
         elif source == "purrbot":
             return [
