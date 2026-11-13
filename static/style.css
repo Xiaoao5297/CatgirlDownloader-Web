@@ -66,6 +66,7 @@ body {
   background: var(--md-surface);
   color: var(--md-on-surface);
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   line-height: 1.5;
@@ -443,6 +444,7 @@ body.action-bar-top #actionBarSub { order: 1; }
   display: flex;
   flex-direction: column;
   min-height: 50vh;
+  min-height: 50dvh;
 }
 
 .image-wrapper {
@@ -454,11 +456,12 @@ body.action-bar-top #actionBarSub { order: 1; }
   min-height: 250px;
   background: var(--md-surface-container-lowest);
   overflow: hidden;
-  touch-action: none;
+  /* 未缩放时允许页面纵向滚动，缩放后由 JS 切到 none 以便拖动 */
+  touch-action: pan-y;
   cursor: grab;
 }
 
-.image-wrapper.zoomed { cursor: grab; }
+.image-wrapper.zoomed { cursor: grab; touch-action: none; }
 .image-wrapper.panning { cursor: grabbing; }
 
 .placeholder {
@@ -475,6 +478,7 @@ body.action-bar-top #actionBarSub { order: 1; }
   display: block;
   max-width: 100%;
   max-height: 70vh;
+  max-height: max(180px, calc(100dvh - 290px));
   width: auto;
   height: auto;
   object-fit: contain;
@@ -761,7 +765,7 @@ body.action-bar-top #actionBarSub { order: 1; }
 }
 
 /* ── Favorites: MD3 masonry waterfall ──────────────────────────── */
-.favs-modal { max-width: 720px; max-height: 82vh; display: flex; flex-direction: column; }
+.favs-modal { max-width: 720px; max-height: 82vh; max-height: 82dvh; display: flex; flex-direction: column; }
 
 .favs-body {
   overflow-y: auto;
@@ -877,17 +881,17 @@ body.action-bar-top #actionBarSub { order: 1; }
     max-width: none;
   }
 
-  .main-image { max-height: 78vh; }
-  .image-card { min-height: 60vh; }
+  .main-image { max-height: 78vh; max-height: 78dvh; }
+  .image-card { min-height: 60vh; min-height: 60dvh; }
 }
 
 @media (max-width: 599px) {
   .topbar-inner { padding: 10px 12px; gap: 8px; }
   .logo { font-size: 0.95rem; }
   .main { padding: 10px 10px 20px; gap: 10px; }
-  .image-card { min-height: 40vh; }
+  .image-card { min-height: 40vh; min-height: 40dvh; }
   .image-wrapper { min-height: 200px; }
-  .main-image { max-height: 55vh; }
+  .main-image { max-height: 55vh; max-height: 55dvh; }
   .action-bar { gap: 8px; }
   .btn { padding: 10px 14px; font-size: 0.85rem; }
   .sidebar { width: min(300px, 85vw); }
